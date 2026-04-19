@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MMORPG Hex Map</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .game-container {
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #e94560;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .player-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            color: #fff;
+            backdrop-filter: blur(10px);
+        }
+
+        .player-info p {
+            margin: 5px 0;
+        }
+
+        #hexMap {
+            display: inline-block;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .hex-row {
+            display: flex;
+            justify-content: center;
+            margin: -8px 0;
+        }
+
+        .hex {
+            width: 60px;
+            height: 65px;
+            background: linear-gradient(135deg, #4ecca3 0%, #38a169 100%);
+            margin: 0 3px;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 12px;
+            position: relative;
+        }
+
+        .hex:hover {
+            transform: scale(1.1);
+            filter: brightness(1.2);
+            z-index: 10;
+        }
+
+        .hex.player {
+            background: linear-gradient(135deg, #e94560 0%, #c5304a 100%);
+            animation: pulse 2s infinite;
+        }
+
+        .hex.walkable {
+            background: linear-gradient(135deg, #4ecca3 0%, #38a169 100%);
+        }
+
+        .hex.obstacle {
+            background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+            cursor: not-allowed;
+        }
+
+        .hex.resource {
+            background: linear-gradient(135deg, #f6ad55 0%, #ed8936 100%);
+        }
+
+        .hex.enemy {
+            background: linear-gradient(135deg, #fc8181 0%, #f56565 100%);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(233, 69, 96, 0.7);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 10px rgba(233, 69, 96, 0);
+            }
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        .instructions {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            color: #fff;
+            max-width: 600px;
+            backdrop-filter: blur(10px);
+        }
+
+        .instructions h3 {
+            color: #4ecca3;
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            text-align: left;
+            padding-left: 20px;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+        }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: white;
+            font-size: 12px;
+        }
+
+        .legend-hex {
+            width: 20px;
+            height: 22px;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎮 MMORPG Hex Map</h1>
+        
+        <div class="player-info">
+            <p><strong>Игрок:</strong> <span id="playerName">Герой</span></p>
+            <p><strong>Позиция:</strong> <span id="playerPosition">0, 0</span></p>
+            <p><strong>Уровень:</strong> <span id="playerLevel">1</span></p>
+            <p><strong>Опыт:</strong> <span id="playerExp">0/100</span></p>
+        </div>
+
+        <div id="hexMap"></div>
+
+        <div class="controls">
+            <button class="control-btn" onclick="movePlayer(0, -1)">⬆️ Вверх</button>
+            <button class="control-btn" onclick="movePlayer(1, -1)">↗️ Вверх-право</button>
+            <button class="control-btn" onclick="movePlayer(1, 0)">➡️ Вправо</button>
+            <button class="control-btn" onclick="movePlayer(0, 1)">⬇️ Вниз</button>
+            <button class="control-btn" onclick="movePlayer(-1, 1)">↙️ Вниз-лево</button>
+            <button class="control-btn" onclick="movePlayer(-1, 0)">⬅️ Влево</button>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-hex" style="background: linear-gradient(135deg, #e94560 0%, #c5304a 100%);"></div>
+                <span>Игрок</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-hex" style="background: linear-gradient(135deg, #4ecca3 0%, #38a169 100%);"></div>
+                <span>Проходимо</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-hex" style="background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);"></div>
+                <span>Препятствие</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-hex" style="background: linear-gradient(135deg, #f6ad55 0%, #ed8936 100%);"></div>
+                <span>Ресурс</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-hex" style="background: linear-gradient(135deg, #fc8181 0%, #f56565 100%);"></div>
+                <span>Враг</span>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h3>📜 Как играть:</h3>
+            <ul>
+                <li>Кликайте на соседние шестиугольники для перемещения</li>
+                <li>Используйте кнопки управления для навигации</li>
+                <li>Избегайте препятствий (серые клетки)</li>
+                <li>Собирайте ресурсы (оранжевые клетки) для получения опыта</li>
+                <li>Сражайтесь с врагами (красные клетки) для получения опыта</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Конфигурация карты
+        const mapConfig = {
+            rows: 9,
+            cols: 11,
+            hexSize: 60
+        };
+
+        // Состояние игры
+        let gameState = {
+            player: {
+                x: 5,
+                y: 4,
+                level: 1,
+                exp: 0,
+                maxExp: 100
+            },
+            map: []
+        };
+
+        // Типы клеток
+        const HEX_TYPES = {
+            WALKABLE: 'walkable',
+            OBSTACLE: 'obstacle',
+            RESOURCE: 'resource',
+            ENEMY: 'enemy',
+            PLAYER: 'player'
+        };
+
+        // Инициализация карты
+        function initMap() {
+            gameState.map = [];
+            
+            for (let y = 0; y < mapConfig.rows; y++) {
+                const row = [];
+                for (let x = 0; x < mapConfig.cols; x++) {
+                    // Случайная генерация типов клеток
+                    const rand = Math.random();
+                    let type = HEX_TYPES.WALKABLE;
+                    
+                    if (rand < 0.15) {
+                        type = HEX_TYPES.OBSTACLE;
+                    } else if (rand < 0.25) {
+                        type = HEX_TYPES.RESOURCE;
+                    } else if (rand < 0.35) {
+                        type = HEX_TYPES.ENEMY;
+                    }
+                    
+                    // Гарантируем, что стартовая позиция проходима
+                    if (x === gameState.player.x && y === gameState.player.y) {
+                        type = HEX_TYPES.WALKABLE;
+                    }
+                    
+                    row.push({
+                        x,
+                        y,
+                        type,
+                        visited: false
+                    });
+                }
+                gameState.map.push(row);
+            }
+        }
+
+        // Отрисовка карты
+        function renderMap() {
+            const hexMap = document.getElementById('hexMap');
+            hexMap.innerHTML = '';
+
+            for (let y = 0; y < mapConfig.rows; y++) {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'hex-row';
+                
+                // Смещение для нечетных рядов (гексагональная сетка)
+                if (y % 2 === 1) {
+                    rowDiv.style.marginLeft = '30px';
+                }
+
+                for (let x = 0; x < mapConfig.cols; x++) {
+                    const hexData = gameState.map[y][x];
+                    const hexDiv = document.createElement('div');
+                    hexDiv.className = 'hex';
+                    
+                    // Определение типа клетки
+                    if (x === gameState.player.x && y === gameState.player.y) {
+                        hexDiv.classList.add('player');
+                        hexDiv.textContent = '👤';
+                    } else {
+                        hexDiv.classList.add(hexData.type);
+                        switch(hexData.type) {
+                            case HEX_TYPES.OBSTACLE:
+                                hexDiv.textContent = '🗻';
+                                break;
+                            case HEX_TYPES.RESOURCE:
+                                hexDiv.textContent = '💎';
+                                break;
+                            case HEX_TYPES.ENEMY:
+                                hexDiv.textContent = '👹';
+                                break;
+                            default:
+                                hexDiv.textContent = '';
+                        }
+                    }
+
+                    // Обработчик клика
+                    hexDiv.onclick = () => onHexClick(x, y);
+                    
+                    rowDiv.appendChild(hexDiv);
+                }
+                
+                hexMap.appendChild(rowDiv);
+            }
+
+            updatePlayerInfo();
+        }
+
+        // Обработка клика по клетке
+        function onHexClick(x, y) {
+            // Проверка возможности перемещения
+            if (isValidMove(gameState.player.x, gameState.player.y, x, y)) {
+                movePlayerTo(x, y);
+            } else {
+                showMessage('❌ Нельзя переместиться сюда!');
+            }
+        }
+
+        // Проверка валидности перемещения
+        function isValidMove(fromX, fromY, toX, toY) {
+            const dx = Math.abs(toX - fromX);
+            const dy = Math.abs(toY - fromY);
+            
+            // Проверка соседства в гексагональной сетке
+            const isAdjacent = (dx === 1 && dy === 0) || 
+                              (dx === 0 && dy === 1) || 
+                              (dx === 1 && dy === 1);
+            
+            if (!isAdjacent) return false;
+            
+            // Проверка препятствий
+            const targetHex = gameState.map[toY][toX];
+            return targetHex.type !== HEX_TYPES.OBSTACLE;
+        }
+
+        // Перемещение игрока
+        function movePlayerTo(x, y) {
+            const targetHex = gameState.map[y][x];
+            
+            // Обработка взаимодействия с клеткой
+            switch(targetHex.type) {
+                case HEX_TYPES.RESOURCE:
+                    collectResource(x, y);
+                    break;
+                case HEX_TYPES.ENEMY:
+                    fightEnemy(x, y);
+                    break;
+            }
+            
+            // Обновление позиции игрока
+            gameState.player.x = x;
+            gameState.player.y = y;
+            
+            renderMap();
+        }
+
+        // Перемещение через кнопки
+        function movePlayer(dx, dy) {
+            const newX = gameState.player.x + dx;
+            const newY = gameState.player.y + dy;
+            
+            // Проверка границ карты
+            if (newX >= 0 && newX < mapConfig.cols && 
+                newY >= 0 && newY < mapConfig.rows) {
+                movePlayerTo(newX, newY);
+            } else {
+                showMessage('❌ Граница карты!');
+            }
+        }
+
+        // Сбор ресурса
+        function collectResource(x, y) {
+            const expGain = Math.floor(Math.random() * 20) + 10;
+            gameState.player.exp += expGain;
+            gameState.map[y][x].type = HEX_TYPES.WALKABLE;
+            showMessage(`✨ Получено ${expGain} опыта!`);
+            checkLevelUp();
+        }
+
+        // Бой с врагом
+        function fightEnemy(x, y) {
+            const expGain = Math.floor(Math.random() * 30) + 20;
+            gameState.player.exp += expGain;
+            gameState.map[y][x].type = HEX_TYPES.WALKABLE;
+            showMessage(`⚔️ Победа! Получено ${expGain} опыта!`);
+            checkLevelUp();
+        }
+
+        // Проверка повышения уровня
+        function checkLevelUp() {
+            if (gameState.player.exp >= gameState.player.maxExp) {
+                gameState.player.level++;
+                gameState.player.exp -= gameState.player.maxExp;
+                gameState.player.maxExp = Math.floor(gameState.player.maxExp * 1.5);
+                showMessage(`🎉 Уровень повышен! Теперь уровень ${gameState.player.level}`);
+            }
+        }
+
+        // Обновление информации об игроке
+        function updatePlayerInfo() {
+            document.getElementById('playerPosition').textContent = 
+                `${gameState.player.x}, ${gameState.player.y}`;
+            document.getElementById('playerLevel').textContent = 
+                gameState.player.level;
+            document.getElementById('playerExp').textContent = 
+                `${gameState.player.exp}/${gameState.player.maxExp}`;
+        }
+
+        // Показ сообщения
+        function showMessage(message) {
+            // Создание временного уведомления
+            const notification = document.createElement('div');
+            notification.textContent = message;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: rgba(233, 69, 96, 0.9);
+                color: white;
+                padding: 15px 25px;
+                border-radius: 10px;
+                font-weight: bold;
+                z-index: 1000;
+                animation: slideDown 0.3s ease;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideUp 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+
+        // Добавление анимаций
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideDown {
+                from {
+                    opacity: 0;
+                    transform: translateX(-50%) translateY(-20px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateX(-50%) translateY(0);
+                }
+            }
+            
+            @keyframes slideUp {
+                from {
+                    opacity: 1;
+                    transform: translateX(-50%) translateY(0);
+                }
+                to {
+                    opacity: 0;
+                    transform: translateX(-50%) translateY(-20px);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Инициализация игры
+        window.onload = () => {
+            initMap();
+            renderMap();
+        };
+    </script>
+</body>
+</html>
